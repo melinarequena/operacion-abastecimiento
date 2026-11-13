@@ -1,0 +1,134 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scripts/mision.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/interfaz.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/mapa.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/peligros.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/jugador.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/arte_mapa.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/arte_jugador.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/deposito.gd" id="8"]
+[ext_resource type="Script" path="res://scripts/noche.gd" id="9"]
+[ext_resource type="Shader" path="res://scripts/luz_del_mapa.gdshader" id="10"]
+[ext_resource type="Script" path="res://scripts/drones.gd" id="11"]
+[ext_resource type="Script" path="res://scripts/guardia.gd" id="12"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_jugador"]
+size = Vector2(23, 23)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_campo"]
+bg_color = Color(0.13, 0.10, 0.17, 1)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.49, 0.36, 0.43, 1)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_luz"]
+resource_local_to_scene = true
+shader = ExtResource("10")
+
+[node name="Mision" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Interfaz" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2")
+
+[node name="MarcoMapa" type="Panel" parent="Interfaz"]
+layout_mode = 0
+offset_left = 29.0
+offset_top = 137.0
+offset_right = 1251.0
+offset_bottom = 733.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_campo")
+
+[node name="Visor" type="SubViewportContainer" parent="Interfaz/MarcoMapa"]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 3.0
+offset_right = 1219.0
+offset_bottom = 593.0
+mouse_filter = 2
+
+[node name="Mundo" type="SubViewport" parent="Interfaz/MarcoMapa/Visor"]
+disable_3d = true
+size = Vector2i(1216, 590)
+render_target_update_mode = 4
+
+[node name="Mapa" type="Node2D" parent="Interfaz/MarcoMapa/Visor/Mundo"]
+unique_name_in_owner = true
+script = ExtResource("3")
+
+[node name="Arte" type="Node2D" parent="Interfaz/MarcoMapa/Visor/Mundo/Mapa"]
+material = SubResource("ShaderMaterial_luz")
+texture_filter = 1
+script = ExtResource("6")
+
+[node name="Noche" type="Node2D" parent="Interfaz/MarcoMapa/Visor/Mundo/Mapa/Arte"]
+unique_name_in_owner = true
+script = ExtResource("9")
+
+[node name="CirculosDeBases" type="Node2D" parent="Interfaz/MarcoMapa/Visor/Mundo/Mapa/Arte"]
+
+[node name="Drones" type="Node2D" parent="Interfaz/MarcoMapa/Visor/Mundo"]
+unique_name_in_owner = true
+visible = false
+script = ExtResource("11")
+
+[node name="Peligros" type="Node2D" parent="Interfaz/MarcoMapa/Visor/Mundo"]
+unique_name_in_owner = true
+script = ExtResource("4")
+
+[node name="PatrullaTerrestre" type="Node2D" parent="Interfaz/MarcoMapa/Visor/Mundo"]
+unique_name_in_owner = true
+visible = false
+script = ExtResource("12")
+
+[node name="Guardia" type="Node2D" parent="Interfaz/MarcoMapa/Visor/Mundo/PatrullaTerrestre"]
+script = ExtResource("7")
+uniforme_negro = true
+
+[node name="Perseguidor" type="Node2D" parent="Interfaz/MarcoMapa/Visor/Mundo/PatrullaTerrestre"]
+visible = false
+script = ExtResource("7")
+uniforme_negro = true
+
+[node name="Jugador" type="CharacterBody2D" parent="Interfaz/MarcoMapa/Visor/Mundo"]
+unique_name_in_owner = true
+motion_mode = 1
+script = ExtResource("5")
+
+[node name="Colision" type="CollisionShape2D" parent="Interfaz/MarcoMapa/Visor/Mundo/Jugador"]
+shape = SubResource("RectangleShape2D_jugador")
+
+[node name="Arte" type="Node2D" parent="Interfaz/MarcoMapa/Visor/Mundo/Jugador"]
+script = ExtResource("7")
+
+[node name="Camara" type="Camera2D" parent="Interfaz/MarcoMapa/Visor/Mundo/Jugador"]
+unique_name_in_owner = true
+limit_left = 0
+limit_top = -90
+limit_right = 4500
+limit_bottom = 500
+
+[node name="Deposito" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("8")

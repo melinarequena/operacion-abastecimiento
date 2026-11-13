@@ -1,0 +1,26 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/inicio.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/arte_jugador.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/arte_fusil.gd" id="3"]
+[ext_resource type="AudioStream" path="res://assets/disparo_arcade.wav" id="4"]
+
+[node name="Inicio" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Soldado" type="Node2D" parent="."]
+position = Vector2(640, 442)
+scale = Vector2(1.5, 1.5)
+script = ExtResource("2")
+
+[node name="Fusil" type="Node2D" parent="Soldado"]
+script = ExtResource("3")
+
+[node name="SonidoDisparo" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("4")

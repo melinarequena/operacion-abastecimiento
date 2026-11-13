@@ -1,0 +1,62 @@
+# Operación Abastecimiento
+
+Juego 2D en Godot 4.4 y GDScript. Llevá un botiquín y una batería de radio de la Base A a la Base B. Podés sumar raciones o agua para ganar puntos. Cada kilo adicional reduce la velocidad.
+
+## Jugar
+
+- **Windows x64.** Extraé el ZIP de la demo y abrí `Operacion-Abastecimiento.exe`. Dejá el archivo `.pck` junto al ejecutable.
+- **Desde Godot.** Importá `project.godot` con Godot 4.4.1 y presioná **F5**.
+- **Inicio.** Hacé clic en **Comenzar partida**. El militar dispara al aire y sale corriendo antes de que abra la misión.
+- **Entrada.** Esperá a que el militar llegue caminando a la Base A. Hacé clic en **Entrá acá** o presioná **E**.
+- **Depósito.** Hay dos unidades de cada provisión. Hacé clic en una unidad del estante para guardarla. Para devolverla, hacé doble clic en la unidad dentro de la mochila. Llevá al menos un botiquín y una batería, con un máximo de 10 kg.
+- **Salida.** Tocá **Comenzar misión** y esperá el **3, 2, 1… ¡CORRÉ!**. Usá **WASD** o las **flechas** para moverte y **Esc** para pausar o continuar.
+
+## Los tres tramos
+
+1. **Base A a Base B.** Entregá el botiquín y la batería. Los círculos amarillos marcan impactos y a mitad de camino se hace de noche.
+2. **Base B a Base A.** Volvé de noche con la mochila vacía. Los drones patrullan con haces verdes. Si entrás en la zona verde del suelo, aparece un círculo rosa más grande. Salí de él antes del impacto.
+3. **Base A a Base B.** Cargá lo que falta y salí de nuevo. Además de los drones verdes, hay un guardia de negro con una linterna blanca. Si entrás en su zona iluminada, otro soldado te sigue. Si te alcanza, perdés todas las vidas. La misión termina cuando la Base B recibió al menos una unidad de cada tipo entre ambas entregas.
+
+Las tres vidas se comparten entre los tramos. El resultado suma los puntos de las unidades que llegaron a la Base B y el tiempo de los tres recorridos.
+
+| Carga | Velocidad | Puntos al entregar |
+|---|---:|---:|
+| Botiquín y batería, 7 kg | 210 px/s | 70 |
+| Pedido y raciones, 9 kg | 180 px/s | 90 |
+| Pedido y agua, 10 kg | 165 px/s | 100 |
+
+## Leer el código
+
+El juego abre en `escenas/inicio.tscn`. El botón de inicio abre `escenas/mision.tscn`. Los scripts están en español.
+
+| Archivo | Responsabilidad |
+|---|---|
+| `mision.gd` | Coordina la llegada, el depósito, la cuenta regresiva, el recorrido, la pausa y el resultado. |
+| `inventario.gd` | Define las provisiones y calcula el peso, la velocidad y los puntos. |
+| `jugador.gd` | Mueve al personaje, resuelve sus colisiones y registra las vidas. |
+| `mapa.gd` | Define las bases, el terreno y los obstáculos. |
+| `peligros.gd` | Dibuja los avisos y emite una señal cuando ocurre un impacto. |
+| `interfaz.gd` | Muestra la entrada, la cuenta regresiva, los indicadores y el resultado. |
+| `deposito.gd` | Muestra los estantes y la mochila. Procesa los clics para guardar y devolver unidades. |
+| `drones.gd` | Dibuja las patrullas nocturnas y emite una señal si el personaje entra en el haz. |
+| `guardia.gd` | Controla la linterna blanca y hace que el perseguidor siga el rastro del jugador. |
+
+## Arte
+
+Los scripts `arte_mapa.gd`, `arte_jugador.gd` y `arte_interfaz.gd` dibujan el pixel art del nivel, la animación del personaje y los íconos. La fuente Pixelify Sans se distribuye con su licencia en `assets/PixelifySans-OFL.txt`. [Fuente y licencia](https://github.com/google/fonts/tree/main/ofl/pixelifysans)
+
+El fondo `assets/atardecer.png` se generó con la herramienta integrada de imágenes. La captura adjunta sirvió como referencia de estilo. Prompt utilizado:
+
+> Generate a new raster game background asset, using the attached retro beach game screenshot only as a style reference for crisp 1990s 16-bit arcade beat-em-up pixel art, slightly elevated 2.5D side view, chunky square pixels, dark outlines, bold clusters, warm peach and lilac sunset palette. Original subject: a peaceful arid military supply outpost in fictional hills at dusk. A wide landscape image with ONLY backdrop scenery: warm broad bands of peach sunset sky, a few stair-stepped clouds, two or three bands of lavender and navy mountains, scattered small radio relay silhouettes and sparse desert trees on the distant skyline, and a horizontal dark ground band along the bottom. Art direct it as a horizontally repeating scrolling distant background for a 2D game. All scenery at distant scale and the foreground game floor will be drawn separately. Put the mountain base/horizon near the bottom. Edges left and right similar for seamless tiling. Pixel blocks like an authentic ~384px wide game asset displayed enlarged nearest-neighbor; no smooth gradients, no blur, no dithering noise, no typography or logos, no characters or UI. Wide horizontal composition, colorful but subdued enough behind sprites.
+
+## Verificar y exportar
+
+Desde la raíz del proyecto, con Godot disponible como `godot` en la terminal:
+
+```powershell
+godot --headless --path . --fixed-fps 60 --script res://pruebas/prueba_mision.gd
+```
+
+La prueba verifica los tres tramos, el inventario entre entregas, la transición a la noche y la detección de los drones. También comprueba la carga con un clic, el sobrepeso, la cuenta regresiva, la pausa, la derrota y el reinicio.
+
+Para generar la demo, instalá las plantillas de exportación de la misma versión de Godot y elegí el perfil **Windows** en **Proyecto → Exportar**. Entregá el ejecutable y el archivo `.pck` juntos. [Documentación de exportación de Godot](https://docs.godotengine.org/en/4.4/tutorials/export/exporting_for_windows.html)
