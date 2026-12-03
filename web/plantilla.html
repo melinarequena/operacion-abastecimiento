@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Operación Abastecimiento: llevá provisiones entre bases y esquivá misiles, drones y patrullas en este juego militar en pixel art.">
+  <meta name="theme-color" content="#191524">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <title>$GODOT_PROJECT_NAME</title>
+  <style>
+    @font-face { font-family: Pixelify; src: url('PixelifySans.ttf') format('truetype'); font-display: swap; }
+    html, body { margin: 0; width: 100%; height: 100%; background: #191524; color: #fff0d6; overflow: hidden; }
+    #canvas { display: block; width: 100%; height: 100%; }
+    #carga { position: fixed; inset: 0; display: grid; place-content: center; gap: 1.25rem; padding: 1.5rem; text-align: center; background: #191524; font: 1.25rem Pixelify, monospace; }
+    #carga[hidden] { display: none; }
+    h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 3rem); font-weight: 500; }
+    p { margin: 0; color: #c5acb8; }
+    progress { width: min(28rem, 85vw); height: 0.75rem; margin: auto; border: 0; border-radius: 0; accent-color: #ffd78c; background: #392b46; }
+    progress::-webkit-progress-bar { background: #392b46; }
+    progress::-webkit-progress-value { background: #ffd78c; }
+    progress::-moz-progress-bar { background: #ffd78c; }
+    #error { max-width: 38rem; color: #ff9eb8; white-space: pre-line; }
+    button { font: inherit; padding: 0.65rem 1.5rem; color: #302235; background: #ffd78c; border: 3px solid #6e516a; }
+    noscript { position: fixed; inset: 0; display: grid; place-items: center; background: #191524; font: 1.25rem monospace; }
+  </style>
+  $GODOT_HEAD_INCLUDE
+</head>
+<body>
+  <canvas id="canvas" aria-label="Operación Abastecimiento, juego militar en pixel art" tabindex="0">Tu navegador necesita soporte para juegos HTML5.</canvas>
+  <section id="carga" aria-label="Carga del juego" aria-live="polite">
+    <h1>OPERACIÓN ABASTECIMIENTO</h1>
+    <p id="mensaje">Cargando misión…</p>
+    <progress id="progreso" aria-label="Progreso de carga"></progress>
+    <p id="error" hidden></p>
+    <button id="reintentar" type="button" hidden>Volver a intentar</button>
+  </section>
+  <noscript>Activá JavaScript para jugar a Operación Abastecimiento.</noscript>
+  <script src="$GODOT_URL"></script>
+  <script>
+    const GODOT_CONFIG = $GODOT_CONFIG;
+    const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+
+    // Algunos alojamientos sirven el motor comprimido sin su cabecera gzip.
+    // Se normaliza sólo esa descarga; también acepta el motor sin comprimir.
+    const descargar = window.fetch.bind(window);
+    window.fetch = async function (recurso, opciones) {
+      const respuesta = await descargar(recurso, opciones);
+      const ruta = typeof recurso === 'string' ? recurso : recurso.url || String(recurso);
+      if (!respuesta.ok || !ruta.split('?')[0].endsWith('.wasm')) return respuesta;
+      const datos = new Uint8Array(await respuesta.arrayBuffer());
+      const comprimido = datos[0] === 0x1f && datos[1] === 0x8b;
+      const cuerpo = comprimido
+        ? new Blob([datos]).stream().pipeThrough(new DecompressionStream('gzip'))
+        : datos;
+      return new Response(cuerpo, { headers: { 'Content-Type': 'application/wasm' } });
+    };
+
+    const engine = new Engine(GODOT_CONFIG);
+    const carga = document.getElementById('carga');
+    const progreso = document.getElementById('progreso');
+    const mensaje = document.getElementById('mensaje');
+    const error = document.getElementById('error');
+    const reintentar = document.getElementById('reintentar');
+    reintentar.addEventListener('click', () => location.reload());
+
+    function mostrarError(causa) {
+      console.error(causa);
+      mensaje.textContent = 'No se pudo abrir la misión.';
+      error.textContent = 'Probá actualizar el navegador y volver a cargar la página.';
+      error.hidden = false;
+      reintentar.hidden = false;
+      progreso.hidden = true;
+    }
+
+    window.addEventListener('unhandledrejection', evento => mostrarError(evento.reason));
+
+    const faltantes = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+    if (faltantes.length) {
+      mostrarError(faltantes.join(', '));
+    } else {
+      engine.startGame({
+        onProgress(actual, total) {
+          if (total > 0) {
+            progreso.max = total;
+            progreso.value = actual;
+          }
+        }
+      }).then(() => {
+        carga.hidden = true;
+        document.getElementById('canvas').focus();
+      }).catch(mostrarError);
+    }
+  </script>
+</body>
+</html>

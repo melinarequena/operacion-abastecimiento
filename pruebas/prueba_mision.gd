@@ -43,6 +43,7 @@ func _ejecutar_pruebas() -> void:
 	_deposito = _mision.get_node("Deposito")
 	_jugador = _mision.get_node("%Jugador")
 
+	_probar_sonidos_cercanos()
 	_comprobar_teclas()
 	await _entrar_al_deposito()
 	_comprobar(_deposito._estante.size() == 8, "El depósito ofrece dos unidades de cada provisión")
@@ -127,6 +128,13 @@ func _ejecutar_pruebas() -> void:
 	_comprobar(_interfaz._titulo_resultado.text == "Misión fallida", "La derrota muestra el resultado")
 	_comprobar(_interfaz._puntos_resultado.text == "0", "Una entrega fallida no suma puntos")
 	_comprobar(_interfaz._vidas_resultado.text == "0 de 3", "La derrota muestra las vidas restantes")
+	_comprobar(_interfaz._menu.visible, "También se puede volver al menú tras perder")
+	_interfaz._menu.pressed.emit()
+	await process_frame
+	await process_frame
+	_comprobar(current_scene.scene_file_path == escena_inicial, "Volver al menú abre la pantalla de inicio")
+	_comprobar(not root.get_node("Sonido")._musica.playing, "El menú queda sin música de recorrido")
+	_comprobar(not current_scene.get_node("ComenzarPartida").disabled, "El menú permite empezar otra partida")
 
 	print("Pruebas de misión finalizadas. Fallos: %d" % _fallos)
 	quit(1 if _fallos > 0 else 0)
@@ -137,8 +145,51 @@ func _entrar_al_deposito() -> void:
 	await _esperar_pasos(105)
 	_comprobar(_jugador.position == Mapa.SALIDA, "El militar llega caminando sin tocar el teclado")
 	_comprobar(_interfaz._flecha.visible, "La flecha indica la Base A al terminar la caminata")
+	var segundos: float = _mision._segundos
+	await _mover("mover_derecha", 12)
+	_comprobar(_jugador.position.distance_to(Mapa.SALIDA) > Mapa.RADIO_ENTREGA,
+		"Se puede caminar fuera del círculo antes de abrir el depósito")
+	await _pulsar_entrada()
+	_comprobar(_mision._estado == Mision.Estado.ENTRADA and not _deposito.visible,
+		"La tecla E no abre la Base A desde fuera del círculo")
+	_comprobar(not _interfaz._entrada.visible, "El aviso de entrada se oculta fuera del círculo")
 	_interfaz._entrada.pressed.emit()
-	_comprobar(_deposito.visible and not _interfaz.visible, "La entrada abre el depósito")
+	_comprobar(not _deposito.visible, "El clic tampoco permite entrar desde fuera del círculo")
+	_comprobar(_mision._segundos == segundos, "Caminar antes de la misión no inicia el cronómetro")
+	_jugador.position = Mapa.SALIDA + Vector2(Mapa.RADIO_ENTREGA, 0)
+	await _esperar_pasos(2)
+	_comprobar(_interfaz._entrada.visible and _interfaz._entrada.text.contains("E"),
+		"Dentro del círculo aparece el aviso para entrar con E")
+	await _pulsar_entrada()
+	_comprobar(_deposito.visible and not _interfaz.visible, "La tecla E abre el depósito desde el círculo")
+
+
+func _pulsar_entrada() -> void:
+	var tecla := InputEventKey.new()
+	tecla.physical_keycode = KEY_E
+	tecla.pressed = true
+	Input.parse_input_event(tecla)
+	var soltar := InputEventKey.new()
+	soltar.physical_keycode = KEY_E
+	Input.parse_input_event(soltar)
+	await _esperar_pasos(2)
+
+
+func _entrar_en_destino(destino: Vector2) -> void:
+	await _pulsar_entrada()
+	_comprobar(_mision._estado == Mision.Estado.RECORRIDO,
+		"La tecla E fuera del círculo no completa el recorrido")
+	Input.action_press("mover_abajo")
+	for paso in 180:
+		await physics_frame
+		if _jugador.position.distance_to(destino) <= Mapa.RADIO_ENTREGA:
+			break
+	Input.action_release("mover_abajo")
+	await _esperar_pasos(2)
+	_comprobar(_mision._estado == Mision.Estado.RECORRIDO,
+		"Entrar al círculo no carga ni entrega provisiones automáticamente")
+	_comprobar(_interfaz._entrada.visible, "La base de destino muestra el aviso de entrada")
+	await _pulsar_entrada()
 
 
 func _clic(control: Control, doble: bool = false) -> void:
@@ -156,6 +207,11 @@ func _iniciar() -> void:
 	_deposito._comenzar.pressed.emit()
 	_comprobar(not _deposito.visible and _interfaz.visible, "Comenzar devuelve al mapa")
 	_comprobar(_interfaz._cuenta.text == "3", "La cuenta empieza en tres")
+	_comprobar(not root.get_node("Sonido")._musica.playing, "La música espera la señal de salida")
+	_comprobar(not _interfaz._pausa.visible, "La cuenta regresiva oculta el botón de pausa")
+	await _pulsar_entrada()
+	_comprobar(_mision._estado == Mision.Estado.CUENTA_REGRESIVA,
+		"La tecla E no vuelve a abrir el depósito durante la cuenta regresiva")
 	await _mover("mover_derecha", 64)
 	_comprobar(_interfaz._cuenta.text == "2", "La cuenta pasa por dos")
 	await _mover("mover_derecha", 60)
@@ -165,6 +221,7 @@ func _iniciar() -> void:
 	await _esperar_pasos(63)
 	_comprobar(_interfaz._cuenta.text == "¡CORRÉ!", "La cuenta termina con la señal de salida")
 	_comprobar(_mision._estado == Mision.Estado.RECORRIDO, "La señal habilita el movimiento")
+	_comprobar(root.get_node("Sonido")._musica.playing, "La música acompaña el recorrido")
 
 
 func _comprobar_teclas() -> void:
@@ -181,10 +238,14 @@ func _comprobar_teclas() -> void:
 		flecha.keycode = control[2]
 		_comprobar(InputMap.action_has_event(control[0], letra), "WASD para " + control[0])
 		_comprobar(InputMap.action_has_event(control[0], flecha), "Flecha para " + control[0])
+	var entrada := InputEventKey.new()
+	entrada.physical_keycode = KEY_E
+	_comprobar(InputMap.action_has_event("entrar_base", entrada), "E para entrar a las bases")
 
 
 func _probar_pausa() -> void:
 	_interfaz._pausa.pressed.emit()
+	_comprobar(root.get_node("Sonido")._musica.stream_paused, "La pausa también pausa la música")
 	_comprobar(not _interfaz._estadisticas.visible, "La pausa oculta las estadísticas")
 	var posicion_inicial := _jugador.position
 	var tiempo_inicial: float = _mision._segundos
@@ -192,6 +253,7 @@ func _probar_pausa() -> void:
 	_comprobar(_jugador.position == posicion_inicial, "En pausa se detiene el movimiento")
 	_comprobar(_mision._segundos == tiempo_inicial, "En pausa se detiene el cronómetro")
 	_interfaz._accion.pressed.emit()
+	_comprobar(not root.get_node("Sonido")._musica.stream_paused, "Continuar reanuda la música")
 	_comprobar(not _interfaz._tarjeta_resultado.visible, "Al continuar se oculta la tarjeta de pausa")
 
 
@@ -206,8 +268,10 @@ func _primera_entrega(puntos_esperados: int) -> void:
 		"En la mitad del recorrido empieza a oscurecer")
 	await _mover("mover_derecha", 1600, Mapa.ENTREGA.x)
 	_comprobar(is_equal_approx(_mision._noche.intensidad, 1.0), "La segunda mitad termina de noche")
-	await _mover("mover_abajo", 100)
+	await _entrar_en_destino(Mapa.ENTREGA)
 	_comprobar(_mision._estado == Mision.Estado.ENTREGA_PARCIAL, "La primera entrega permite regresar")
+	_comprobar(not _interfaz._menu.visible, "Una entrega parcial conserva su acción de regreso")
+	_comprobar(not root.get_node("Sonido")._musica.playing, "La música se detiene al entrar a una base")
 	_comprobar(_mision._inventario.peso_total() == 0, "La primera entrega vacía la mochila")
 	_comprobar(_mision._inventario.puntaje_entregado() == puntos_esperados, "Se registra la primera entrega")
 
@@ -218,7 +282,11 @@ func _volver_a_base_a() -> void:
 	_comprobar(_mision._drones.visible and _mision._tramo == Mision.Tramo.REGRESO,
 		"Los drones aparecen durante el regreso")
 	_comprobar(is_equal_approx(_mision._noche.intensidad, 1.0), "El regreso es de noche")
+	await _pulsar_entrada()
+	_comprobar(_mision._estado == Mision.Estado.RECORRIDO,
+		"Durante el regreso, E dentro de la Base B no saltea la vuelta a la Base A")
 	_probar_deteccion()
+	_probar_bombas_en_regreso()
 	await _mover("mover_arriba", 90)
 	Input.action_press("mover_izquierda")
 	for paso in 950:
@@ -226,12 +294,48 @@ func _volver_a_base_a() -> void:
 		if _jugador.position.x <= Mapa.SALIDA.x:
 			break
 	Input.action_release("mover_izquierda")
-	await _mover("mover_abajo", 78)
-	_comprobar(_mision._estado == Mision.Estado.ENTRADA, "La vuelta termina en la Base A")
-	_interfaz._entrada.pressed.emit()
-	_comprobar(_deposito.visible, "Se puede volver a abrir el depósito")
+	await _entrar_en_destino(Mapa.SALIDA)
+	_comprobar(_mision._estado == Mision.Estado.DEPOSITO and _deposito.visible,
+		"Una pulsación de E dentro de la Base A abre el depósito al regresar")
 	_comprobar(not _deposito._estante[0].get_child(0).visible, "Un ítem entregado ya no está en el depósito")
 	_comprobar(_deposito._estante[1].get_child(0).visible, "La otra unidad sigue en el depósito")
+
+
+func _probar_bombas_en_regreso() -> void:
+	var posicion_original := _jugador.position
+	var peligros: Node2D = _mision._peligros
+	# Dentro del mapa deben caer bombas aunque ningún dron detecte al jugador.
+	_jugador.position = Vector2(Mapa.ENTREGA.x - 220, 31)
+	peligros.reiniciar()
+	_mision._avanzar_recorrido(0.36)
+	var hay_bombas := false
+	for aviso: Dictionary in peligros._avisos:
+		if aviso.radio == peligros.RADIO and aviso.color == peligros.COLOR_AVISO:
+			hay_bombas = true
+	_comprobar(hay_bombas, "Durante el regreso caen bombas sin depender de la detección de un dron")
+	_comprobar(_mision._drones.visible, "Los drones siguen activos junto a las bombas del regreso")
+	_jugador.position = posicion_original
+	peligros.reiniciar()
+	_mision._camara.force_update_scroll()
+
+
+func _probar_sonidos_cercanos() -> void:
+	var sonido := root.get_node("Sonido")
+	sonido.detener_recorrido()
+	sonido.iniciar_persecucion()
+	sonido.avanzar(0.0)
+	_comprobar(sonido._amenazas.playing and sonido._amenazas.pitch_scale < 1.0,
+		"La persecución inicia una alarma de peligro con tono propio")
+	sonido.detener_recorrido()
+	_comprobar(not sonido._en_persecucion, "Terminar el recorrido cancela la alarma intermitente")
+	sonido.explosion(Vector2(800, 0), Vector2.ZERO)
+	_comprobar(not sonido._amenazas.playing, "Las explosiones lejanas no generan ruido")
+	sonido.explosion(Vector2(40, 0), Vector2.ZERO)
+	_comprobar(sonido._amenazas.playing, "Una explosión cercana tiene sonido")
+	sonido.alerta(Vector2.ZERO, Vector2.ZERO)
+	_comprobar(sonido._amenazas.stream == sonido.EXPLOSION,
+		"Las amenazas simultáneas respetan la espera para no saturar el audio")
+	sonido.detener_recorrido()
 
 
 func _probar_deteccion() -> void:
@@ -249,10 +353,10 @@ func _probar_deteccion() -> void:
 		var registrar_impacto := func(posicion: Vector2, _radio: float) -> void:
 			impactos.append(posicion)
 		peligros.impacto.connect(registrar_impacto)
-		peligros.avanzar(peligros.AVISO_SUPERBOMBA - 0.1, _jugador.position, false)
-		_comprobar(impactos.is_empty(), "La superbomba avisa antes de causar daño")
-		peligros.avanzar(0.11, _jugador.position, false)
-		_comprobar(impactos == [centro], "La superbomba impacta donde ocurrió la detección")
+		peligros.avanzar(0.99, _jugador.position, false)
+		_comprobar(impactos.is_empty(), "La superbomba permite esquivar durante el aviso de 1 segundo")
+		peligros.avanzar(0.02, _jugador.position, false)
+		_comprobar(impactos == [centro], "La superbomba impacta al segundo donde ocurrió la detección")
 		peligros.impacto.disconnect(registrar_impacto)
 
 
@@ -261,9 +365,12 @@ func _ultima_entrega(puntos_esperados: int) -> void:
 		"La última entrega tiene drones y patrulla terrestre")
 	await _mover("mover_arriba", 90)
 	await _mover("mover_derecha", 1600, Mapa.ENTREGA.x)
-	await _mover("mover_abajo", 100)
+	await _entrar_en_destino(Mapa.ENTREGA)
 	_comprobar(_mision._estado == Mision.Estado.VICTORIA, "La última entrega abre el cartel de victoria")
-	_comprobar(_interfaz._titulo_resultado.text == "¡Has ganado!", "Se muestra el título de victoria")
+	_comprobar(_interfaz._titulo_resultado.text == "¡HAS GANADO!", "Se muestra el título de victoria")
+	_comprobar(_interfaz._titulo_resultado.get_theme_font_size("font_size") >= 64,
+		"La victoria final tiene un título más grande que las entregas parciales")
+	_comprobar(_interfaz._menu.visible, "La victoria permite volver al menú")
 	_comprobar(_interfaz._aviso_resultado.visible and _interfaz._aviso_resultado.text.ends_with("base B"),
 		"La victoria muestra el mensaje de entrega")
 	_comprobar(not _interfaz._lista_mochila.visible and not _interfaz._estadisticas.visible,
@@ -272,7 +379,7 @@ func _ultima_entrega(puntos_esperados: int) -> void:
 	_interfaz._accion.pressed.emit()
 	_comprobar(_interfaz._lista_mochila.visible and _interfaz._estadisticas.visible,
 		"El botón abre el resumen de la partida")
-	_comprobar(_interfaz._titulo_resultado.text == "Entrega completada",
+	_comprobar(_interfaz._titulo_resultado.text == "¡HAS GANADO!",
 		"El recorrido termina en una entrega de %d puntos" % puntos_esperados)
 	_comprobar(_interfaz._puntos_resultado.text == str(puntos_esperados),
 		"El resultado refleja las provisiones entregadas")
@@ -299,11 +406,13 @@ func _probar_captura() -> void:
 	_jugador.position = patrulla._centro_luz
 	await _esperar_pasos(3)
 	_comprobar(patrulla._perseguidor.visible, "Entrar en la luz blanca activa al perseguidor")
+	_comprobar(root.get_node("Sonido")._en_persecucion, "El perseguidor activa la alarma de peligro")
 	_comprobar(patrulla._perseguidor.position.x < _jugador.position.x,
 		"El perseguidor aparece detrás del jugador")
 	_comprobar(_jugador.vidas > 1, "La captura se prueba con más de una vida")
 	await _esperar_pasos(130)
 	_comprobar(_jugador.vidas == 0, "Al alcanzar al jugador se pierden todas las vidas")
+	_comprobar(not root.get_node("Sonido")._en_persecucion, "La captura detiene la alarma de peligro")
 	_comprobar(_interfaz._titulo_resultado.text == "Te alcanzaron", "La derrota explica la captura")
 
 

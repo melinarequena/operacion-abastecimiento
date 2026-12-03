@@ -34,7 +34,7 @@ func _draw() -> void:
 
 func _dibujar_atardecer() -> void:
 	const ANCHO_FONDO := 1125.0
-	for tramo in 4:
+	for tramo in ceili(Mapa.ANCHO / ANCHO_FONDO):
 		draw_set_transform(Vector2(ANCHO_FONDO * (tramo + tramo % 2), 0),
 			0, Vector2(1 - 2 * (tramo % 2), 1))
 		draw_texture_rect(ATARDECER, Rect2(0, -142, ANCHO_FONDO, 174), false)
@@ -57,8 +57,8 @@ func _dibujar_suelo() -> void:
 
 	var azar := RandomNumberGenerator.new()
 	azar.seed = 72
-	for indice in 680:
-		var punto := Vector2(azar.randi_range(0, 1498) * 3, azar.randi_range(13, 155) * 3)
+	for indice in roundi(Mapa.ANCHO * 0.15):
+		var punto := Vector2(azar.randi_range(0, int(Mapa.ANCHO / 3) - 2) * 3, azar.randi_range(13, 155) * 3)
 		var color := Color("#ac6d72") if indice % 3 == 0 else Color("#c98579")
 		draw_rect(Rect2(punto, Vector2(azar.randi_range(1, 4) * 3, 3)), color)
 		if indice % 11 == 0:

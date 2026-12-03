@@ -2,11 +2,12 @@ extends Node2D
 
 signal impacto(posicion: Vector2, radio: float)
 
+const Mapa = preload("res://scripts/mapa.gd")
 const AVISO_SEGUNDOS := 1.45
 const EXPLOSION_SEGUNDOS := 0.50
 const RADIO := 72.0
 const RADIO_SUPERBOMBA := 132.0
-const AVISO_SUPERBOMBA := 1.85
+const AVISO_SUPERBOMBA := 1.0
 const COLOR_AVISO := Color("#ffe094")
 const COLOR_SUPERBOMBA := Color("#ff9eb8")
 const PIXEL := Vector2(4, 4)
@@ -18,7 +19,7 @@ const ZONAS := [
 	Vector2(2000, 335), Vector2(2190, 230), Vector2(2370, 145), Vector2(2550, 325),
 	Vector2(2730, 220), Vector2(2910, 145), Vector2(3090, 325), Vector2(3270, 220),
 	Vector2(3470, 150), Vector2(3660, 335), Vector2(3840, 220), Vector2(4020, 145),
-	Vector2(4160, 310),
+	Vector2(4160, 310), Vector2(4350, 145), Vector2(4610, 310),
 ]
 
 var _avisos: Array[Dictionary] = []
@@ -58,7 +59,7 @@ func avanzar(delta: float, posicion_jugador: Vector2, lluvia_de_misiles: bool) -
 
 
 func _crear_avisos(jugador: Vector2) -> void:
-	if jugador.x < 265.0 or jugador.x > 4250.0:
+	if jugador.x < Mapa.SALIDA.x + 100.0 or jugador.x > Mapa.ENTREGA.x - 120.0:
 		return
 	# Alternamos marcas del nivel con una marca centrada en el jugador.
 	# La posición queda fija cuando aparece el aviso.

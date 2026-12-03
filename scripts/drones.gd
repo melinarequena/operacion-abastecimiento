@@ -5,6 +5,7 @@ signal deteccion(centro: Vector2)
 const PATRULLAS := [
 	Vector2(540, 215), Vector2(1110, 272), Vector2(1730, 228),
 	Vector2(2360, 280), Vector2(3040, 238), Vector2(3750, 272),
+	Vector2(4380, 250),
 ]
 const ALCANCE_HAZ := Vector2(74, 64)
 const ALTURA := 120.0

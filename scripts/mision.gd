@@ -28,6 +28,7 @@ enum Tramo { PRIMERA_ENTREGA = 1, REGRESO, ENTREGA_FINAL }
 @onready var _noche: Noche = %Noche
 @onready var _drones: Drones = %Drones
 @onready var _patrulla: Guardia = %PatrullaTerrestre
+@onready var _sonido: Node = get_node("/root/Sonido")
 
 var _inventario: Inventario
 var _estado := Estado.LLEGADA
@@ -39,13 +40,17 @@ var _cuenta_restante := 0.0
 
 
 func _ready() -> void:
+	_camara.limit_right = int(Mapa.ANCHO)
 	_interfaz.entrada_pulsada.connect(_entrar_base)
 	_interfaz.accion_pulsada.connect(_accion_principal)
+	_interfaz.menu_solicitado.connect(_volver_al_menu)
 	_deposito.unidad_cambiada.connect(_cambiar_provision)
 	_deposito.mision_solicitada.connect(_comenzar_mision)
 	_peligros.impacto.connect(_aplicar_impacto)
 	_drones.deteccion.connect(_peligros.lanzar_superbomba)
+	_drones.deteccion.connect(_sonido_deteccion)
 	_patrulla.deteccion.connect(_interfaz.mostrar_persecucion)
+	_patrulla.deteccion.connect(_sonido.iniciar_persecucion)
 	_preparar_mision()
 
 
@@ -55,7 +60,10 @@ func _physics_process(delta: float) -> void:
 			if _jugador.caminar_hasta(Mapa.SALIDA, delta, VELOCIDAD_CAMINATA):
 				_jugador.detener()
 				_estado = Estado.ENTRADA
-				_interfaz.mostrar_entrada()
+				_actualizar_entrada()
+		Estado.ENTRADA:
+			_jugador.avanzar(delta, _inventario.velocidad())
+			_actualizar_entrada()
 		Estado.CUENTA_REGRESIVA:
 			_avanzar_cuenta(delta)
 		Estado.RECORRIDO:
@@ -71,12 +79,13 @@ func _avanzar_recorrido(delta: float) -> void:
 	var entrega_final := _tramo == Tramo.ENTREGA_FINAL
 	if de_regreso or entrega_final:
 		_drones.avanzar(delta, _jugador.position)
-	_peligros.avanzar(delta, _jugador.position, not de_regreso)
+	_peligros.avanzar(delta, _jugador.position, true)
 	var capturado := false
 	if entrega_final and _jugador.vidas > 0:
 		capturado = _patrulla.avanzar(delta, _jugador.position)
 		if capturado:
 			_jugador.perder_todas_las_vidas()
+	_sonido.avanzar(delta)
 	var progreso := clampf(inverse_lerp(Mapa.SALIDA.x, Mapa.ENTREGA.x, _jugador.position.x), 0, 1)
 	_noche.avanzar(delta, progreso)
 	_interfaz.actualizar_recorrido(_jugador.vidas, 1.0 - progreso if de_regreso else progreso)
@@ -85,13 +94,11 @@ func _avanzar_recorrido(delta: float) -> void:
 		_terminar_mision(false, capturado)
 		return
 
-	var destino := Mapa.SALIDA if de_regreso else Mapa.ENTREGA
-	if _jugador.position.distance_to(destino) <= Mapa.RADIO_ENTREGA:
-		_llegar_a_base()
+	_actualizar_entrada()
 
 
 func _input(evento: InputEvent) -> void:
-	if _estado == Estado.ENTRADA and evento.is_action_pressed("entrar_base"):
+	if (_estado == Estado.ENTRADA or _estado == Estado.RECORRIDO) and evento.is_action_pressed("entrar_base"):
 		_entrar_base()
 		get_viewport().set_input_as_handled()
 		return
@@ -103,6 +110,7 @@ func _input(evento: InputEvent) -> void:
 
 
 func _preparar_mision() -> void:
+	_sonido.detener_recorrido()
 	_estado = Estado.LLEGADA
 	_tramo = Tramo.PRIMERA_ENTREGA
 	_inventario = Inventario.new()
@@ -119,8 +127,38 @@ func _preparar_mision() -> void:
 
 
 func _entrar_base() -> void:
-	if _estado != Estado.ENTRADA:
+	if _estado != Estado.ENTRADA and _estado != Estado.RECORRIDO:
 		return
+	if not _esta_en_base_destino():
+		return
+	_sonido.clic()
+	_jugador.detener()
+	_interfaz.ocultar_entrada()
+	if _estado == Estado.RECORRIDO:
+		_llegar_a_base()
+	else:
+		_abrir_deposito()
+
+
+func _base_destino() -> Vector2:
+	if _estado == Estado.ENTRADA or _tramo == Tramo.REGRESO:
+		return Mapa.SALIDA
+	return Mapa.ENTREGA
+
+
+func _esta_en_base_destino() -> bool:
+	return _jugador.position.distance_to(_base_destino()) <= Mapa.RADIO_ENTREGA
+
+
+func _actualizar_entrada() -> void:
+	if _esta_en_base_destino():
+		var posicion_en_mapa := _jugador.get_canvas_transform() * _base_destino()
+		_interfaz.mostrar_entrada(posicion_en_mapa, _estado == Estado.RECORRIDO)
+	else:
+		_interfaz.ocultar_entrada()
+
+
+func _abrir_deposito() -> void:
 	_estado = Estado.DEPOSITO
 	_interfaz.hide()
 	_deposito.abrir(_inventario, _tramo == Tramo.ENTREGA_FINAL)
@@ -130,6 +168,8 @@ func _cambiar_provision(indice: int, unidad: int, guardar: bool) -> void:
 	if _estado != Estado.DEPOSITO:
 		return
 	var cambio_aceptado := _inventario.cambiar_unidad(indice, unidad, guardar)
+	if cambio_aceptado:
+		_sonido.clic()
 	_deposito.actualizar(_inventario)
 	if not cambio_aceptado:
 		_deposito.mostrar_limite()
@@ -166,6 +206,7 @@ func _accion_principal() -> void:
 	match _estado:
 		Estado.RECORRIDO:
 			_estado = Estado.PAUSA
+			_sonido.pausar_musica()
 			_jugador.detener()
 			_interfaz.mostrar_pausa()
 		Estado.PAUSA:
@@ -181,15 +222,29 @@ func _accion_principal() -> void:
 
 func _continuar_mision() -> void:
 	_estado = Estado.RECORRIDO
+	_sonido.iniciar_musica()
 	_interfaz.mostrar_recorrido()
 
 
+func _volver_al_menu() -> void:
+	if _estado != Estado.VICTORIA and _estado != Estado.RESULTADO:
+		return
+	_sonido.detener_recorrido()
+	get_tree().change_scene_to_file("res://escenas/inicio.tscn")
+
+
 func _aplicar_impacto(centro: Vector2, radio: float) -> void:
+	_sonido.explosion(centro, _jugador.position)
 	if _jugador.position.distance_squared_to(centro) <= radio * radio:
 		_jugador.recibir_impacto()
 
 
+func _sonido_deteccion(centro: Vector2) -> void:
+	_sonido.alerta(centro, _jugador.position)
+
+
 func _llegar_a_base() -> void:
+	_sonido.detener_recorrido()
 	_jugador.detener()
 	_peligros.reiniciar()
 	match _tramo:
@@ -203,10 +258,9 @@ func _llegar_a_base() -> void:
 		Tramo.REGRESO:
 			_drones.reiniciar(false)
 			_tramo = Tramo.ENTREGA_FINAL
-			_estado = Estado.ENTRADA
 			_mostrar_objetivo()
 			_interfaz.actualizar_recorrido(_jugador.vidas, 0.0)
-			_interfaz.mostrar_entrada()
+			_abrir_deposito()
 		Tramo.ENTREGA_FINAL:
 			_inventario.entregar_mochila()
 			_interfaz.actualizar_mochila(_inventario)
@@ -219,7 +273,7 @@ func _mostrar_objetivo() -> void:
 			_interfaz.mostrar_objetivo(_tramo, "Llevá el botiquín y la batería de radio a la Base B.")
 		Tramo.REGRESO:
 			_interfaz.mostrar_objetivo(
-				_tramo, "Volvé a la Base A. Evitá los círculos verdes de los drones.", true
+				_tramo, "Volvé a la Base A. Esquivá bombas y drones.", true
 			)
 		Tramo.ENTREGA_FINAL:
 			_interfaz.mostrar_objetivo(
@@ -228,6 +282,7 @@ func _mostrar_objetivo() -> void:
 
 
 func _terminar_mision(victoria: bool, capturado: bool = false) -> void:
+	_sonido.detener_recorrido()
 	_jugador.detener()
 	if victoria:
 		_estado = Estado.VICTORIA

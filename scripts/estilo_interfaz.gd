@@ -41,6 +41,7 @@ func _boton(padre: Control, area: Rect2, destacado: bool = false) -> Button:
 	boton.add_theme_stylebox_override("focus", foco)
 	_ubicar(padre, boton, area)
 	boton.mouse_filter = Control.MOUSE_FILTER_STOP
+	boton.pressed.connect(get_node("/root/Sonido").clic)
 	return boton
 
 

@@ -2,6 +2,7 @@ extends "res://scripts/estilo_interfaz.gd"
 
 signal accion_pulsada
 signal entrada_pulsada
+signal menu_solicitado
 
 const Inventario = preload("res://scripts/inventario.gd")
 const ArteInterfaz = preload("res://scripts/arte_interfaz.gd")
@@ -12,6 +13,7 @@ const ALTO_FILA := 40.0
 
 var _mapa: Rect2
 var _accion: Button
+var _menu: Button
 var _pausa: Button
 var _entrada: Button
 var _flecha: TextureRect
@@ -58,10 +60,21 @@ func mostrar_llegada(inventario: Inventario) -> void:
 	actualizar_recorrido(3, 0.0)
 
 
-func mostrar_entrada() -> void:
-	_pausa.hide()
+func mostrar_entrada(posicion_en_mapa: Vector2, en_recorrido: bool) -> void:
+	_pausa.visible = en_recorrido
+	var centro := _mapa.position + posicion_en_mapa
+	_entrada.position = Vector2(
+		clampf(centro.x - _entrada.size.x / 2.0, _mapa.position.x + 8, _mapa.end.x - _entrada.size.x - 8),
+		maxf(centro.y - 195, _mapa.position.y + 50)
+	)
+	_flecha.position.x = _entrada.position.x + (_entrada.size.x - _flecha.size.x) / 2.0
 	_entrada.show()
 	_flecha.show()
+
+
+func ocultar_entrada() -> void:
+	_entrada.hide()
+	_flecha.hide()
 
 
 func actualizar_mochila(inventario: Inventario) -> void:
@@ -70,6 +83,7 @@ func actualizar_mochila(inventario: Inventario) -> void:
 
 func mostrar_cuenta(numero: int, inventario: Inventario) -> void:
 	_ocultar_resultado()
+	_pausa.hide()
 	_entrada.hide()
 	_flecha.hide()
 	actualizar_mochila(inventario)
@@ -109,7 +123,9 @@ func mostrar_persecucion() -> void:
 
 
 func mostrar_pausa() -> void:
+	_preparar_tarjeta()
 	ocultar_cuenta()
+	ocultar_entrada()
 	_pausa.hide()
 	_accion.text = "Continuar"
 	_titulo_resultado.text = "Misión en pausa"
@@ -120,40 +136,57 @@ func mostrar_pausa() -> void:
 
 
 func mostrar_entrega_parcial() -> void:
+	_preparar_tarjeta()
 	ocultar_cuenta()
+	ocultar_entrada()
 	_pausa.hide()
 	_lista_mochila.hide()
 	_estadisticas.hide()
 	_titulo_resultado.text = "Primera entrega recibida"
-	_aviso_resultado.text = "Volvé a la Base A por lo que falta.\nSi un dron te detecta, salí del círculo rosa."
+	_aviso_resultado.text = "Volvé a la Base A por lo que falta.\nEsquivá bombas y drones."
 	_aviso_resultado.show()
 	_accion.text = "Volver a la Base A"
 	_mostrar_tarjeta(224.0)
 
 
 func mostrar_victoria() -> void:
+	_preparar_tarjeta()
 	ocultar_cuenta()
+	ocultar_entrada()
 	_pausa.hide()
 	_lista_mochila.hide()
 	_estadisticas.hide()
-	_titulo_resultado.text = "¡Has ganado!"
+	_titulo_resultado.text = "¡HAS GANADO!"
+	_titulo_resultado.position = Vector2(24, 28)
+	_titulo_resultado.size = Vector2(672, 96)
+	_titulo_resultado.add_theme_font_size_override("font_size", 72)
+	_titulo_resultado.add_theme_color_override("font_color", AMBAR)
 	_aviso_resultado.text = "Has logrado llevar provisiones de forma exitosa hasta la base B"
+	_aviso_resultado.position = Vector2(56, 137)
+	_aviso_resultado.size = Vector2(608, 68)
 	_aviso_resultado.show()
 	_accion.text = "Ver estadísticas"
-	_mostrar_tarjeta(224.0)
+	_menu.show()
+	_mostrar_tarjeta(308.0, 720.0)
 	_accion.grab_focus()
 
 
 func mostrar_resultado(
 	victoria: bool, inventario: Inventario, segundos: float, vidas: int, capturado: bool
 ) -> void:
+	_preparar_tarjeta()
 	ocultar_cuenta()
+	ocultar_entrada()
 	_pausa.hide()
-	_titulo_resultado.text = "Entrega completada" if victoria else "Misión fallida"
+	_titulo_resultado.text = "¡HAS GANADO!" if victoria else "Misión fallida"
+	if victoria:
+		_titulo_resultado.add_theme_font_size_override("font_size", 46)
+		_titulo_resultado.add_theme_color_override("font_color", AMBAR)
 	if capturado:
 		_titulo_resultado.text = "Te alcanzaron"
 	_aviso_resultado.hide()
 	_accion.text = "Volver a intentar"
+	_menu.show()
 	var filas_visibles := 0
 	for indice in Inventario.PROVISIONES.size():
 		var cantidad := inventario.cantidad_entregada(indice)
@@ -171,15 +204,36 @@ func mostrar_resultado(
 	_mostrar_tarjeta(_estadisticas.position.y + _estadisticas.size.y + 87.0)
 
 
-func _mostrar_tarjeta(alto: float) -> void:
-	_tarjeta_resultado.size = Vector2(ANCHO_RESULTADO, alto)
+func _mostrar_tarjeta(alto: float, ancho: float = ANCHO_RESULTADO) -> void:
+	_tarjeta_resultado.size = Vector2(ancho, alto)
 	_tarjeta_resultado.position = (_mapa.get_center() - _tarjeta_resultado.size / 2.0).round()
 	_accion.position.y = alto - _accion.size.y - 19.0
+	if _menu.visible:
+		var ancho_boton := (ancho - 72.0) / 2.0
+		_accion.position.x = 28.0
+		_accion.size.x = ancho_boton
+		_menu.position = Vector2(44.0 + ancho_boton, _accion.position.y)
+		_menu.size = Vector2(ancho_boton, _accion.size.y)
+	else:
+		_accion.position.x = (ancho - 260.0) / 2.0
+		_accion.size.x = 260.0
 	_velo.show()
 	_tarjeta_resultado.show()
 
 
+func _preparar_tarjeta() -> void:
+	# La pausa y las entregas parciales conservan su tamaño habitual.
+	_menu.hide()
+	_titulo_resultado.add_theme_font_size_override("font_size", 37)
+	_titulo_resultado.add_theme_color_override("font_color", TEXTO)
+	_titulo_resultado.position = Vector2(20, 14)
+	_titulo_resultado.size = Vector2(506, 54)
+	_aviso_resultado.position = Vector2(24, 72)
+	_aviso_resultado.size = Vector2(498, 74)
+
+
 func _ocultar_resultado() -> void:
+	_menu.hide()
 	_velo.hide()
 	_tarjeta_resultado.hide()
 
@@ -212,6 +266,7 @@ func _armar_indicadores() -> void:
 	_pausa.tooltip_text = "Pausar"
 	_pausa.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_pausa.pressed.connect(func() -> void: accion_pulsada.emit())
+	_pausa.pressed.connect(get_node("/root/Sonido").clic)
 	var pausa := ArteInterfaz.crear_icono(ArteInterfaz.PAUSA)
 	_icono(_pausa, Rect2(13, 11, 10, 14), pausa)
 
@@ -242,6 +297,14 @@ func _armar_resultado() -> void:
 	_armar_estadisticas()
 	_accion = _boton(_tarjeta_resultado, Rect2(143, 85, 260, 47), true)
 	_accion.pressed.connect(func() -> void: accion_pulsada.emit())
+	_menu = _boton(_tarjeta_resultado, Rect2(282, 85, 236, 47))
+	_menu.text = "Volver al menú"
+	_menu.add_theme_font_size_override("font_size", 21)
+	_menu.add_theme_stylebox_override("normal", _caja(Color("#392b46"), BORDE, 10))
+	_menu.add_theme_stylebox_override("hover", _caja(Color("#45334f"), AMBAR, 10))
+	_menu.add_theme_stylebox_override("pressed", _caja(Color("#302235"), AMBAR, 10))
+	_menu.pressed.connect(func() -> void: menu_solicitado.emit())
+	_menu.hide()
 
 
 func _armar_lista_mochila() -> void:
@@ -281,7 +344,7 @@ func _columna_estadistica(x: float, nombre: String) -> Label:
 func _armar_entrada() -> void:
 	# La cámara queda en el borde izquierdo durante la llegada a la Base A.
 	_entrada = _boton(self, Rect2(112, 285, 170, 48), true)
-	_entrada.text = "Entrá acá"
+	_entrada.text = "Entrar (E)"
 	_entrada.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_entrada.pressed.connect(func() -> void: entrada_pulsada.emit())
 	var textura := ArteInterfaz.crear_icono(ArteInterfaz.FLECHA)

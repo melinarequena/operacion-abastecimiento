@@ -1,9 +1,9 @@
 extends Node2D
 
-const ANCHO := 4500.0
+const ANCHO := 4950.0
 const ALTO := 500.0
 const SALIDA := Vector2(165, 250)
-const ENTREGA := Vector2(4370, 250)
+const ENTREGA := Vector2(4820, 250)
 const RADIO_ENTREGA := 46.0
 
 const OBSTACULOS := [
@@ -14,6 +14,7 @@ const OBSTACULOS := [
 	Rect2(2620, 102, 135, 45), Rect2(2755, 364, 151, 50), Rect2(2945, 248, 132, 54),
 	Rect2(3160, 116, 147, 50), Rect2(3335, 335, 132, 48), Rect2(3520, 220, 130, 51),
 	Rect2(3695, 100, 116, 55), Rect2(3860, 325, 133, 56), Rect2(4045, 218, 117, 53),
+	Rect2(4260, 110, 124, 50), Rect2(4455, 337, 132, 52),
 ]
 
 
