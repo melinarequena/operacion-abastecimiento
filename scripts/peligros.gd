@@ -11,6 +11,7 @@ const AVISO_SUPERBOMBA := 1.0
 const COLOR_AVISO := Color("#ffe094")
 const COLOR_SUPERBOMBA := Color("#ff9eb8")
 const PIXEL := Vector2(4, 4)
+const INTERVALO_POR_TRAMO := [2.15, 1.90, 1.70]
 
 # Estas coordenadas son posiciones de juego en el mapa, en píxeles.
 const ZONAS := [
@@ -25,25 +26,31 @@ const ZONAS := [
 var _avisos: Array[Dictionary] = []
 var _tiempo_hasta_aviso := 0.0
 var _turno := 0
+var _tramo := 1
 
 
-func reiniciar() -> void:
+func reiniciar(tramo: int = 1) -> void:
 	_avisos.clear()
+	_tramo = clampi(tramo, 1, 3)
 	_tiempo_hasta_aviso = 0.35
 	_turno = 0
 	queue_redraw()
 
 
-func lanzar_superbomba(centro: Vector2) -> void:
-	_agregar_aviso(centro, 0.0, RADIO_SUPERBOMBA, AVISO_SUPERBOMBA, COLOR_SUPERBOMBA)
+func lanzar_superbomba(centro: Vector2, velocidad: Vector2 = Vector2.ZERO) -> void:
+	var destino := _anticipar_movimiento(centro, velocidad, AVISO_SUPERBOMBA)
+	_agregar_aviso(destino, 0.0, RADIO_SUPERBOMBA, AVISO_SUPERBOMBA, COLOR_SUPERBOMBA)
 
 
-func avanzar(delta: float, posicion_jugador: Vector2, lluvia_de_misiles: bool) -> void:
+func avanzar(
+	delta: float, posicion_jugador: Vector2, lluvia_de_misiles: bool,
+	velocidad: Vector2 = Vector2.ZERO
+) -> void:
 	if lluvia_de_misiles:
 		_tiempo_hasta_aviso -= delta
 		if _tiempo_hasta_aviso <= 0.0:
-			_crear_avisos(posicion_jugador)
-			_tiempo_hasta_aviso = 2.15
+			_crear_avisos(posicion_jugador, velocidad)
+			_tiempo_hasta_aviso = INTERVALO_POR_TRAMO[_tramo - 1]
 
 	# Recorremos al revés para poder eliminar animaciones terminadas.
 	for indice in range(_avisos.size() - 1, -1, -1):
@@ -58,21 +65,30 @@ func avanzar(delta: float, posicion_jugador: Vector2, lluvia_de_misiles: bool) -
 	queue_redraw()
 
 
-func _crear_avisos(jugador: Vector2) -> void:
+func _crear_avisos(jugador: Vector2, velocidad: Vector2) -> void:
 	if jugador.x < Mapa.SALIDA.x + 100.0 or jugador.x > Mapa.ENTREGA.x - 120.0:
 		return
-	# Alternamos marcas del nivel con una marca centrada en el jugador.
-	# La posición queda fija cuando aparece el aviso.
+	# Dos de cada tres ataques anticipan el movimiento. Frenar o doblar permite esquivarlos.
+	# El círculo queda fijo al aparecer: la bomba nunca persigue al jugador.
 	var principal := jugador
-	if _turno % 2 == 0:
-		principal = _zona_mas_cercana(jugador.x + 170.0)
+	if _turno % 3 != 2:
+		principal = _anticipar_movimiento(jugador, velocidad, AVISO_SEGUNDOS)
 	_agregar_aviso(principal, 0.0, RADIO, AVISO_SEGUNDOS, COLOR_AVISO)
 
-	if jugador.x > 1150.0:
-		var secundaria := _zona_mas_cercana(jugador.x + 340.0)
-		if principal.distance_to(secundaria) > RADIO * 1.5:
+	if _tramo >= 2 or jugador.x > Mapa.SALIDA.x + 1000.0:
+		var sentido := -1.0 if velocidad.x < 0.0 else 1.0
+		var secundaria := _zona_mas_cercana(principal.x + sentido * 180.0)
+		# Dejamos una separación entre círculos para conservar una salida.
+		if principal.distance_to(secundaria) > RADIO * 2.0 + 24.0:
 			_agregar_aviso(secundaria, -0.22, RADIO, AVISO_SEGUNDOS, COLOR_AVISO)
 	_turno += 1
+
+
+func _anticipar_movimiento(origen: Vector2, velocidad: Vector2, espera: float) -> Vector2:
+	var destino := origen + velocidad * espera
+	destino.x = clampf(destino.x, Mapa.SALIDA.x + 120.0, Mapa.ENTREGA.x - 120.0)
+	destino.y = clampf(destino.y, 42.0, Mapa.ALTO - 42.0)
+	return destino
 
 
 func _agregar_aviso(centro: Vector2, edad: float, radio: float, espera: float, color: Color) -> void:

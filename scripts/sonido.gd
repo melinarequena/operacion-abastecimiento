@@ -5,12 +5,17 @@ const MUSICA = preload("res://assets/sonidos/recorrido.wav")
 const CLIC = preload("res://assets/sonidos/clic.wav")
 const ALERTA = preload("res://assets/sonidos/alerta.wav")
 const EXPLOSION = preload("res://assets/sonidos/explosion.wav")
+const VICTORIA = preload("res://assets/sonidos/victoria.wav")
+const DERROTA = preload("res://assets/sonidos/derrota.wav")
+const VOLUMEN_RECORRIDO := -17.0
+const VOLUMEN_RESULTADO := -14.0
 const ALCANCE_SONIDO := 420.0
 const ESPERA_ENTRE_AMENAZAS_MS := 350
 
 var _musica := AudioStreamPlayer.new()
 var _interfaz := AudioStreamPlayer.new()
 var _amenazas := AudioStreamPlayer.new()
+var _bucle_recorrido: AudioStreamWAV
 var _ultimo_clic := -1000
 var _ultima_amenaza := -1000
 var _en_persecucion := false
@@ -18,12 +23,12 @@ var _hasta_alarma := 0.0
 
 
 func _ready() -> void:
-	var bucle := MUSICA.duplicate() as AudioStreamWAV
-	bucle.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	bucle.loop_begin = 0
-	bucle.loop_end = roundi(bucle.get_length() * bucle.mix_rate)
-	_musica.stream = bucle
-	_musica.volume_db = -25.0
+	_bucle_recorrido = MUSICA.duplicate() as AudioStreamWAV
+	_bucle_recorrido.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_bucle_recorrido.loop_begin = 0
+	_bucle_recorrido.loop_end = roundi(_bucle_recorrido.get_length() * _bucle_recorrido.mix_rate)
+	_musica.stream = _bucle_recorrido
+	_musica.volume_db = VOLUMEN_RECORRIDO
 	_interfaz.stream = CLIC
 	_interfaz.volume_db = -18.0
 	for canal in [_musica, _interfaz, _amenazas]:
@@ -39,9 +44,19 @@ func clic() -> void:
 
 
 func iniciar_musica() -> void:
+	if _musica.stream != _bucle_recorrido:
+		_musica.stream = _bucle_recorrido
+	_musica.volume_db = VOLUMEN_RECORRIDO
 	_musica.stream_paused = false
 	if not _musica.playing:
 		_musica.play()
+
+
+func reproducir_resultado(victoria: bool) -> void:
+	detener_recorrido()
+	_musica.stream = VICTORIA if victoria else DERROTA
+	_musica.volume_db = VOLUMEN_RESULTADO
+	_musica.play()
 
 
 func pausar_musica() -> void:

@@ -21,6 +21,13 @@ Las tres vidas se comparten entre los tramos. El resultado suma los puntos de la
 
 Las superbombas de los drones impactan 1 segundo después de la detección.
 
+Dos de cada tres bombardeos anticipan la posición del soldado según su movimiento.
+Los drones también apuntan hacia donde está corriendo al detectarlo. Los círculos
+quedan fijos al aparecer: frená, retrocedé o cambiá de dirección para esquivarlos.
+Los haces verdes barren desde el borde superior hasta el inferior; en el último
+tramo se mueven más rápido. Los bombardeos se repiten cada 2,15 / 1,90 / 1,70 segundos
+según el tramo, conservando el aviso normal de 1,45 segundos y las tres vidas.
+
 El mapa mide 4950 píxeles de ancho. La música de acción retro a 132 BPM suena durante los recorridos,
 se pausa con la partida y se detiene al ingresar a una base. Los botones y la
 carga de provisiones tienen un clic breve. Las detecciones y explosiones se
@@ -31,6 +38,9 @@ alarma breve; la persecución repite esa advertencia con un tono más grave cada
 
 La victoria final muestra **¡HAS GANADO!** en grande antes de abrir las estadísticas.
 Las pantallas finales permiten volver a intentar o regresar al menú principal.
+Al ganar suena una fanfarria de victoria; al perder, una melodía de derrota.
+Ambas duran tres segundos y se reproducen una sola vez. Volver al menú o reiniciar
+detiene la melodía final, y la siguiente misión recupera la música de acción.
 
 | Carga | Velocidad | Puntos al entregar |
 |---|---:|---:|
@@ -90,8 +100,9 @@ Desde la raíz del proyecto, con Godot disponible como `godot` en la terminal:
 
 ```powershell
 godot --headless --path . --fixed-fps 60 --script res://pruebas/prueba_mision.gd
+godot --headless --path . --script res://pruebas/prueba_dificultad.gd
 ```
 
-La prueba verifica los tres tramos, el inventario entre entregas, la transición a la noche y la detección de los drones. También comprueba la entrada con E dentro y fuera de los círculos, la carga con un clic, el sobrepeso, la cuenta regresiva, la pausa, la derrota y el reinicio. El audio se verifica por cercanía, espera entre efectos y cambios de estado de la música.
+La prueba de misión verifica los tres tramos esquivando los avisos, el inventario entre entregas, la transición a la noche y la detección de los drones. También comprueba la entrada con E dentro y fuera de los círculos, la carga con un clic, el sobrepeso, la cuenta regresiva, la pausa, la derrota y el reinicio. El audio se verifica por cercanía, espera entre efectos y cambios de estado de la música. La prueba de dificultad comprueba que correr derecho por los bordes recibe impactos, que una maniobra tras 0,3 segundos permite esquivar la superbomba incluso con 10 kg, y que los drones vigilan ambos extremos del camino.
 
 Para generar la demo, instalá las plantillas de exportación de la misma versión de Godot y elegí el perfil **Windows** en **Proyecto → Exportar**. Entregá el ejecutable y el archivo `.pck` juntos. [Documentación de exportación de Godot](https://docs.godotengine.org/en/4.4/tutorials/export/exporting_for_windows.html)

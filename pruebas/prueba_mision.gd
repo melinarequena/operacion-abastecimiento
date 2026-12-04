@@ -125,6 +125,8 @@ func _ejecutar_pruebas() -> void:
 	# Si el jugador se queda en la zona marcada, la misión tiene que terminar.
 	await _esperar_pasos(1050)
 	_comprobar(_jugador.vidas == 0, "Los impactos consumen las tres vidas")
+	_comprobar(root.get_node("Sonido")._musica.stream == root.get_node("Sonido").DERROTA,
+		"La derrota por impactos selecciona la melodía de fracaso")
 	_comprobar(_interfaz._titulo_resultado.text == "Misión fallida", "La derrota muestra el resultado")
 	_comprobar(_interfaz._puntos_resultado.text == "0", "Una entrega fallida no suma puntos")
 	_comprobar(_interfaz._vidas_resultado.text == "0 de 3", "La derrota muestra las vidas restantes")
@@ -222,6 +224,8 @@ func _iniciar() -> void:
 	_comprobar(_interfaz._cuenta.text == "¡CORRÉ!", "La cuenta termina con la señal de salida")
 	_comprobar(_mision._estado == Mision.Estado.RECORRIDO, "La señal habilita el movimiento")
 	_comprobar(root.get_node("Sonido")._musica.playing, "La música acompaña el recorrido")
+	_comprobar(root.get_node("Sonido")._musica.stream == root.get_node("Sonido")._bucle_recorrido,
+		"Una partida nueva recupera la música de acción después del resultado")
 
 
 func _comprobar_teclas() -> void:
@@ -258,12 +262,12 @@ func _probar_pausa() -> void:
 
 
 func _primera_entrega(puntos_esperados: int) -> void:
-	# El borde superior permite cruzar y luego bajar hasta el círculo de la Base B.
+	# Cruzamos por arriba frenando ante las bombas y bajamos al círculo de la Base B.
 	await _mover("mover_arriba", 90)
 	var mitad := (Mapa.SALIDA.x + Mapa.ENTREGA.x) / 2.0
 	await _mover("mover_derecha", 900, mitad - 12.0)
 	_comprobar(_mision._noche.intensidad == 0.0, "Antes de la mitad todavía hay luz")
-	await _mover("mover_derecha", 30)
+	await _mover("mover_derecha", 120, mitad + 12.0)
 	_comprobar(_mision._noche.intensidad > 0.0 and _mision._noche.intensidad < 1.0,
 		"En la mitad del recorrido empieza a oscurecer")
 	await _mover("mover_derecha", 1600, Mapa.ENTREGA.x)
@@ -288,12 +292,7 @@ func _volver_a_base_a() -> void:
 	_probar_deteccion()
 	_probar_bombas_en_regreso()
 	await _mover("mover_arriba", 90)
-	Input.action_press("mover_izquierda")
-	for paso in 950:
-		await physics_frame
-		if _jugador.position.x <= Mapa.SALIDA.x:
-			break
-	Input.action_release("mover_izquierda")
+	await _mover("mover_izquierda", 950, Mapa.SALIDA.x)
 	await _entrar_en_destino(Mapa.SALIDA)
 	_comprobar(_mision._estado == Mision.Estado.DEPOSITO and _deposito.visible,
 		"Una pulsación de E dentro de la Base A abre el depósito al regresar")
@@ -306,7 +305,7 @@ func _probar_bombas_en_regreso() -> void:
 	var peligros: Node2D = _mision._peligros
 	# Dentro del mapa deben caer bombas aunque ningún dron detecte al jugador.
 	_jugador.position = Vector2(Mapa.ENTREGA.x - 220, 31)
-	peligros.reiniciar()
+	peligros.reiniciar(_mision._tramo)
 	_mision._avanzar_recorrido(0.36)
 	var hay_bombas := false
 	for aviso: Dictionary in peligros._avisos:
@@ -315,7 +314,7 @@ func _probar_bombas_en_regreso() -> void:
 	_comprobar(hay_bombas, "Durante el regreso caen bombas sin depender de la detección de un dron")
 	_comprobar(_mision._drones.visible, "Los drones siguen activos junto a las bombas del regreso")
 	_jugador.position = posicion_original
-	peligros.reiniciar()
+	peligros.reiniciar(_mision._tramo)
 	_mision._camara.force_update_scroll()
 
 
@@ -367,6 +366,12 @@ func _ultima_entrega(puntos_esperados: int) -> void:
 	await _mover("mover_derecha", 1600, Mapa.ENTREGA.x)
 	await _entrar_en_destino(Mapa.ENTREGA)
 	_comprobar(_mision._estado == Mision.Estado.VICTORIA, "La última entrega abre el cartel de victoria")
+	var sonido := root.get_node("Sonido")
+	_comprobar(sonido._musica.playing and sonido._musica.stream == sonido.VICTORIA,
+		"Ganar reproduce la melodía de victoria")
+	_comprobar(sonido._musica.stream.loop_mode == AudioStreamWAV.LOOP_DISABLED,
+		"La melodía de victoria se reproduce una sola vez")
+	var reproduccion: AudioStreamPlayback = sonido._musica.get_stream_playback()
 	_comprobar(_interfaz._titulo_resultado.text == "¡HAS GANADO!", "Se muestra el título de victoria")
 	_comprobar(_interfaz._titulo_resultado.get_theme_font_size("font_size") >= 64,
 		"La victoria final tiene un título más grande que las entregas parciales")
@@ -379,6 +384,8 @@ func _ultima_entrega(puntos_esperados: int) -> void:
 	_interfaz._accion.pressed.emit()
 	_comprobar(_interfaz._lista_mochila.visible and _interfaz._estadisticas.visible,
 		"El botón abre el resumen de la partida")
+	_comprobar(sonido._musica.get_stream_playback() == reproduccion,
+		"Abrir las estadísticas no reinicia la melodía de victoria")
 	_comprobar(_interfaz._titulo_resultado.text == "¡HAS GANADO!",
 		"El recorrido termina en una entrega de %d puntos" % puntos_esperados)
 	_comprobar(_interfaz._puntos_resultado.text == str(puntos_esperados),
@@ -412,17 +419,54 @@ func _probar_captura() -> void:
 	_comprobar(_jugador.vidas > 1, "La captura se prueba con más de una vida")
 	await _esperar_pasos(130)
 	_comprobar(_jugador.vidas == 0, "Al alcanzar al jugador se pierden todas las vidas")
+	var sonido := root.get_node("Sonido")
+	_comprobar(sonido._musica.stream == sonido.DERROTA,
+		"La captura también reproduce la melodía de fracaso")
+	_comprobar(sonido._musica.stream.loop_mode == AudioStreamWAV.LOOP_DISABLED,
+		"La melodía de derrota se reproduce una sola vez")
 	_comprobar(not root.get_node("Sonido")._en_persecucion, "La captura detiene la alarma de peligro")
 	_comprobar(_interfaz._titulo_resultado.text == "Te alcanzaron", "La derrota explica la captura")
 
 
 func _mover(accion: StringName, pasos: int, destino_x: float = INF) -> void:
 	Input.action_press(accion)
-	for paso in pasos:
+	var hacia_derecha := accion == "mover_derecha"
+	var tiene_destino := is_finite(destino_x)
+	var limite_pasos := pasos * 4 if tiene_destino else pasos
+	for paso in limite_pasos:
+		if tiene_destino and _mision._estado == Mision.Estado.RECORRIDO:
+			_esquivar_bombas(hacia_derecha)
 		await physics_frame
-		if _jugador.position.x >= destino_x:
+		if tiene_destino and ((_jugador.position.x >= destino_x) if hacia_derecha else (_jugador.position.x <= destino_x)):
 			break
 	Input.action_release(accion)
+	if tiene_destino:
+		Input.action_release("mover_izquierda")
+		Input.action_release("mover_derecha")
+
+
+func _esquivar_bombas(hacia_derecha: bool) -> void:
+	# La prueba debe frenar o retroceder ante los avisos, igual que un jugador.
+	# Mantener una tecla apretada ya no permite completar los tres tramos.
+	var sentido := 1.0 if hacia_derecha else -1.0
+	var elegida := 0.0
+	var mejor_puntaje := -INF
+	for direccion: float in [sentido, 0.0, -sentido]:
+		var puntaje := direccion * sentido
+		for aviso: Dictionary in _mision._peligros._avisos:
+			var restante: float = aviso.espera - aviso.edad
+			if restante <= 0.0:
+				continue
+			var futura := _jugador.position + Vector2(direccion * _mision._rapidez * restante, 0)
+			if futura.distance_to(aviso.posicion) < aviso.radio + 16.0:
+				puntaje -= 100.0
+		if puntaje > mejor_puntaje:
+			mejor_puntaje = puntaje
+			elegida = direccion
+	Input.action_release("mover_izquierda")
+	Input.action_release("mover_derecha")
+	if elegida != 0.0:
+		Input.action_press("mover_derecha" if elegida > 0.0 else "mover_izquierda")
 
 
 func _esperar_pasos(cantidad: int) -> void:

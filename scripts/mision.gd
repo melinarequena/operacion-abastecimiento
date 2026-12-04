@@ -47,8 +47,7 @@ func _ready() -> void:
 	_deposito.unidad_cambiada.connect(_cambiar_provision)
 	_deposito.mision_solicitada.connect(_comenzar_mision)
 	_peligros.impacto.connect(_aplicar_impacto)
-	_drones.deteccion.connect(_peligros.lanzar_superbomba)
-	_drones.deteccion.connect(_sonido_deteccion)
+	_drones.deteccion.connect(_detectar_dron)
 	_patrulla.deteccion.connect(_interfaz.mostrar_persecucion)
 	_patrulla.deteccion.connect(_sonido.iniciar_persecucion)
 	_preparar_mision()
@@ -79,7 +78,7 @@ func _avanzar_recorrido(delta: float) -> void:
 	var entrega_final := _tramo == Tramo.ENTREGA_FINAL
 	if de_regreso or entrega_final:
 		_drones.avanzar(delta, _jugador.position)
-	_peligros.avanzar(delta, _jugador.position, true)
+	_peligros.avanzar(delta, _jugador.position, true, _jugador.get_real_velocity())
 	var capturado := false
 	if entrega_final and _jugador.vidas > 0:
 		capturado = _patrulla.avanzar(delta, _jugador.position)
@@ -188,7 +187,8 @@ func _preparar_salida() -> void:
 	_rapidez = _inventario.velocidad()
 	_cuenta_restante = SEGUNDOS_CUENTA
 	_inicio_tramo = _segundos
-	_drones.reiniciar(_tramo != Tramo.PRIMERA_ENTREGA)
+	_peligros.reiniciar(_tramo)
+	_drones.reiniciar(_tramo != Tramo.PRIMERA_ENTREGA, _tramo == Tramo.ENTREGA_FINAL)
 	_patrulla.reiniciar(_tramo == Tramo.ENTREGA_FINAL)
 	_interfaz.mostrar_cuenta(ceili(SEGUNDOS_CUENTA), _inventario)
 
@@ -239,7 +239,8 @@ func _aplicar_impacto(centro: Vector2, radio: float) -> void:
 		_jugador.recibir_impacto()
 
 
-func _sonido_deteccion(centro: Vector2) -> void:
+func _detectar_dron(centro: Vector2) -> void:
+	_peligros.lanzar_superbomba(centro, _jugador.get_real_velocity())
 	_sonido.alerta(centro, _jugador.position)
 
 
@@ -282,7 +283,7 @@ func _mostrar_objetivo() -> void:
 
 
 func _terminar_mision(victoria: bool, capturado: bool = false) -> void:
-	_sonido.detener_recorrido()
+	_sonido.reproducir_resultado(victoria)
 	_jugador.detener()
 	if victoria:
 		_estado = Estado.VICTORIA

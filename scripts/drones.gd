@@ -3,11 +3,11 @@ extends Node2D
 signal deteccion(centro: Vector2)
 
 const PATRULLAS := [
-	Vector2(540, 215), Vector2(1110, 272), Vector2(1730, 228),
-	Vector2(2360, 280), Vector2(3040, 238), Vector2(3750, 272),
+	Vector2(540, 250), Vector2(1110, 250), Vector2(1730, 250),
+	Vector2(2360, 250), Vector2(3040, 250), Vector2(3750, 250),
 	Vector2(4380, 250),
 ]
-const ALCANCE_HAZ := Vector2(74, 64)
+const ALCANCE_HAZ := Vector2(84, 72)
 const ALTURA := 120.0
 const ESPERA_ENTRE_BOMBAS := 3.3
 const VERDE := Color("#9ef794")
@@ -16,10 +16,12 @@ const PIXEL := Vector2(4, 4)
 
 var _tiempo := 0.0
 var _esperas: Array[float] = []
+var _velocidad_barrido := 0.85
 
 
-func reiniciar(activos: bool) -> void:
+func reiniciar(activos: bool, entrega_final: bool = false) -> void:
 	_tiempo = 0.0
+	_velocidad_barrido = 1.05 if entrega_final else 0.85
 	_esperas.resize(PATRULLAS.size())
 	_esperas.fill(0.0)
 	visible = activos
@@ -39,8 +41,9 @@ func avanzar(delta: float, jugador: Vector2) -> void:
 
 
 func _centro_haz(indice: int) -> Vector2:
-	var fase := _tiempo * 1.2 + indice * 1.7
-	return (PATRULLAS[indice] + Vector2(sin(fase) * 92, cos(fase * 0.8) * 86)).snapped(PIXEL)
+	var fase := _tiempo * _velocidad_barrido + indice * 1.7
+	# El haz barre de un borde al otro; ya no queda un carril superior o inferior sin vigilar.
+	return (PATRULLAS[indice] + Vector2(sin(fase * 0.6) * 78, sin(fase) * 184)).snapped(PIXEL)
 
 
 func _draw() -> void:

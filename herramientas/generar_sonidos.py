@@ -1,4 +1,4 @@
-"""Genera los cuatro sonidos originales del juego. Requiere NumPy."""
+"""Genera la música y los efectos originales del juego. Requiere NumPy."""
 
 from pathlib import Path
 import wave
@@ -33,6 +33,20 @@ def nota(midi, duracion, volumen=1.0, triangular=False):
     ataque = np.minimum(t / 0.025, 1)
     salida = np.minimum((duracion - t) / 0.12, 1)
     return onda * ataque * salida * np.exp(-t * 1.3) * volumen
+
+
+def generar_melodia_final(nombre, eventos, acorde):
+    """Melodía de tres segundos que termina en silencio, sin repetición."""
+    muestras = np.zeros(FRECUENCIA * 3)
+    for inicio, tono, duracion in eventos:
+        sonido = nota(tono, duracion, 0.30, True)
+        desde = round(inicio * FRECUENCIA)
+        muestras[desde:desde + sonido.size] += sonido
+    for tono in acorde:
+        sonido = nota(tono, 1.50, 0.10, True)
+        desde = round(1.38 * FRECUENCIA)
+        muestras[desde:desde + sonido.size] += sonido
+    guardar(nombre, muestras)
 
 
 def generar():
@@ -96,6 +110,16 @@ def generar():
     musica[:borde] *= np.linspace(0, 1, borde)
     musica[-borde:] *= np.linspace(1, 0, borde)
     guardar("recorrido.wav", musica)
+
+    # Fanfarria ascendente en mayor al ganar; melodía descendente en menor al perder.
+    generar_melodia_final("victoria.wav", [
+        (0.0, 72, 0.17), (0.20, 76, 0.17), (0.40, 79, 0.17),
+        (0.60, 84, 0.32), (1.04, 79, 0.22), (1.38, 84, 1.50),
+    ], [48, 60, 64, 67])
+    generar_melodia_final("derrota.wav", [
+        (0.0, 67, 0.30), (0.38, 65, 0.30), (0.76, 63, 0.50),
+        (1.38, 60, 1.50),
+    ], [36, 48, 51, 55])
     for archivo in DESTINO.glob("*.wav"):
         print(f"{archivo.name}: {archivo.stat().st_size} bytes")
 
